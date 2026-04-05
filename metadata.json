@@ -1,0 +1,5 @@
+{
+  "name": "Sleep Cycle Manager",
+  "description": "A professional sleep cycle calculator and alarm manager built with Kotlin and Jetpack Compose (Android) and React (Web Simulator).",
+  "requestFramePermissions": []
+}

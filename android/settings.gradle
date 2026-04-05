@@ -1,0 +1,2 @@
+rootProject.name = "Sleep Cycle Manager"
+include ':app'
