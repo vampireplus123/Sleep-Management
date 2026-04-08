@@ -40,6 +40,9 @@ export default function App() {
   const [currentTime, setCurrentTime] = useState<Date>(new Date());
   const [isPreviewing, setIsPreviewing] = useState<boolean>(false);
   const [showToast, setShowToast] = useState<string | null>(null);
+  const [audioCtx, setAudioCtx] = useState<AudioContext | null>(null);
+  const [oscillator, setOscillator] = useState<OscillatorNode | null>(null);
+  const [gainNode, setGainNode] = useState<GainNode | null>(null);
 
   // --- Effects ---
   useEffect(() => {
@@ -87,9 +90,108 @@ export default function App() {
   };
 
   const handlePreviewSound = () => {
+    // Initialize AudioContext on first interaction
+    let ctx = audioCtx;
+    if (!ctx) {
+      ctx = new (window.AudioContext || (window as any).webkitAudioContext)();
+      setAudioCtx(ctx);
+    }
+
+    if (ctx.state === 'suspended') {
+      ctx.resume();
+    }
+
+    stopPreview();
     setIsPreviewing(true);
-    // In a real web app, we'd play an audio file here.
-    setTimeout(() => setIsPreviewing(false), 3000);
+
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(0.2, ctx.currentTime + 0.1);
+    gain.connect(ctx.destination);
+    setGainNode(gain);
+
+    if (selectedSound === 'Digital Beep') {
+      const osc = ctx.createOscillator();
+      osc.type = 'square';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.connect(gain);
+      osc.start();
+      setOscillator(osc);
+      
+      // Beeping effect
+      const interval = setInterval(() => {
+        if (gain.gain.value > 0) {
+          gain.gain.setValueAtTime(0, ctx.currentTime);
+        } else {
+          gain.gain.setValueAtTime(0.2, ctx.currentTime);
+        }
+      }, 200);
+      (osc as any)._beepInterval = interval;
+    } else if (selectedSound === 'Morning Birds') {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.connect(gain);
+      osc.start();
+      setOscillator(osc);
+
+      const playBird = () => {
+        const now = ctx!.currentTime;
+        osc.frequency.setValueAtTime(2000 + Math.random() * 1000, now);
+        osc.frequency.exponentialRampToValueAtTime(3000 + Math.random() * 1000, now + 0.1);
+        gain.gain.setValueAtTime(0.2, now);
+        gain.gain.exponentialRampToValueAtTime(0.01, now + 0.15);
+      };
+
+      const interval = setInterval(playBird, 300);
+      (osc as any)._beepInterval = interval;
+    } else if (selectedSound === 'Zen Garden') {
+      const osc = ctx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(220, ctx.currentTime);
+      osc.connect(gain);
+      osc.start();
+      setOscillator(osc);
+      gain.gain.linearRampToValueAtTime(0.1, ctx.currentTime + 2);
+    } else { // Gentle Breeze (Noise)
+      const bufferSize = 2 * ctx.sampleRate;
+      const noiseBuffer = ctx.createBuffer(1, bufferSize, ctx.sampleRate);
+      const output = noiseBuffer.getChannelData(0);
+      for (let i = 0; i < bufferSize; i++) {
+        output[i] = Math.random() * 2 - 1;
+      }
+
+      const whiteNoise = ctx.createBufferSource();
+      whiteNoise.buffer = noiseBuffer;
+      whiteNoise.loop = true;
+
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'lowpass';
+      filter.frequency.setValueAtTime(400, ctx.currentTime);
+      
+      whiteNoise.connect(filter);
+      filter.connect(gain);
+      whiteNoise.start();
+      (whiteNoise as any)._isNoise = true;
+      setOscillator(whiteNoise as any);
+    }
+  };
+
+  const stopPreview = () => {
+    if (oscillator) {
+      if ((oscillator as any)._beepInterval) {
+        clearInterval((oscillator as any)._beepInterval);
+      }
+      try {
+        oscillator.stop();
+      } catch (e) {}
+      oscillator.disconnect();
+      setOscillator(null);
+    }
+    if (gainNode) {
+      gainNode.disconnect();
+      setGainNode(null);
+    }
+    setIsPreviewing(false);
   };
 
   const triggerToast = (msg: string) => {
@@ -193,8 +295,16 @@ export default function App() {
                   disabled={isPreviewing}
                   className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
                 >
-                  {isPreviewing ? <Square className="w-4 h-4 fill-current" /> : <Play className="w-4 h-4 fill-current" />}
-                  {isPreviewing ? 'Stop' : 'Preview'}
+                  <Play className="w-4 h-4 fill-current" />
+                  Preview
+                </button>
+                <button 
+                  onClick={stopPreview}
+                  disabled={!isPreviewing}
+                  className="flex-1 flex items-center justify-center gap-2 py-2.5 bg-white/5 hover:bg-white/10 rounded-xl text-sm font-medium transition-all disabled:opacity-50"
+                >
+                  <Square className="w-4 h-4 fill-current" />
+                  Stop
                 </button>
               </div>
             </div>
