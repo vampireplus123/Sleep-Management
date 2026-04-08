@@ -3,9 +3,16 @@ import SwiftUI
 import AVFoundation
 
 class SleepViewModel: ObservableObject {
-    @AppStorage("selectedCycles") var cycles: Int = 5
-    @AppStorage("selectedSound") var selectedSound: String = "Gentle Breeze"
-    @AppStorage("isAlarmSet") var isAlarmSet: Bool = false
+    // Use @Published for UI updates and manual UserDefaults for persistence
+    @Published var cycles: Int {
+        didSet { UserDefaults.standard.set(cycles, forKey: "selectedCycles") }
+    }
+    @Published var selectedSound: String {
+        didSet { UserDefaults.standard.set(selectedSound, forKey: "selectedSound") }
+    }
+    @Published var isAlarmSet: Bool {
+        didSet { UserDefaults.standard.set(isAlarmSet, forKey: "isAlarmSet") }
+    }
     
     @Published var wakeUpTime: String = ""
     @Published var currentTime: Date = Date()
@@ -15,6 +22,11 @@ class SleepViewModel: ObservableObject {
     let sounds = ["Gentle Breeze", "Morning Birds", "Digital Beep", "Zen Garden"]
     
     init() {
+        // Load initial values from UserDefaults
+        self.cycles = UserDefaults.standard.integer(forKey: "selectedCycles") == 0 ? 5 : UserDefaults.standard.integer(forKey: "selectedCycles")
+        self.selectedSound = UserDefaults.standard.string(forKey: "selectedSound") ?? "Gentle Breeze"
+        self.isAlarmSet = UserDefaults.standard.bool(forKey: "isAlarmSet")
+        
         updateWakeUpTime()
     }
     
@@ -39,12 +51,10 @@ class SleepViewModel: ObservableObject {
         stopPreview()
         isPreviewing = true
         
-        // In a real iOS app, you'd play a bundled resource
-        // For this demo, we'll use a system sound or a synthesized beep
-        let systemSoundID: SystemSoundID = 1007 // Alert sound
+        // Play a system alert sound for preview
+        let systemSoundID: SystemSoundID = 1007 
         AudioServicesPlaySystemSound(systemSoundID)
         
-        // Simulate preview duration
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) {
             self.isPreviewing = false
         }
